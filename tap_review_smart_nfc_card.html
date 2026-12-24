@@ -1,0 +1,1079 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Tap & Review — Smart NFC Card</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+
+    :root {
+      --bg-page: #0f172a;
+      --accent: #f59e0b;
+      --accent-dark: #d97706;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      margin: 0;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: radial-gradient(circle at top, #1e293b 0%, #0b1120 65%, #020617 100%);
+      color: #0f172a;
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+      padding: 16px 12px 36px;
+    }
+
+    .phone-shell {
+      width: 100%;
+      max-width: 440px;
+      background: #f8fafc;
+      border-radius: 28px;
+      overflow: hidden;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(255, 255, 255, 0.08);
+    }
+
+    .hero-gradient {
+      background: linear-gradient(145deg, #111827 0%, #1e293b 55%, #0f172a 100%);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .hero-gradient::after {
+      content: '';
+      position: absolute;
+      width: 220px;
+      height: 220px;
+      border-radius: 9999px;
+      background: radial-gradient(circle, rgba(245, 158, 11, 0.25) 0%, transparent 70%);
+      top: -60px;
+      right: -50px;
+      pointer-events: none;
+    }
+
+    .star-btn {
+      transition: transform 0.16s ease, filter 0.16s ease;
+      cursor: pointer;
+    }
+
+    .star-btn:hover {
+      transform: scale(1.14);
+    }
+
+    .star-btn.active svg {
+      fill: #f59e0b;
+      color: #f59e0b;
+      filter: drop-shadow(0 2px 6px rgba(245, 158, 11, 0.45));
+    }
+
+    .tag-chip {
+      transition: all 0.15s ease;
+      cursor: pointer;
+    }
+
+    .tag-chip.selected {
+      background: #0f172a;
+      color: #ffffff;
+      border-color: #0f172a;
+      box-shadow: 0 4px 12px rgba(15, 23, 42, 0.18);
+    }
+
+    .pulse-ring {
+      animation: pulseRing 2.2s infinite;
+    }
+
+    @keyframes pulseRing {
+      0% { box-shadow: 0 0 0 0 rgba(37, 99, 235, 0.45); }
+      70% { box-shadow: 0 0 0 10px rgba(37, 99, 235, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(37, 99, 235, 0); }
+    }
+
+    .modal-backdrop {
+      background: rgba(2, 6, 23, 0.68);
+      backdrop-filter: blur(4px);
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%) translateY(20px);
+      background: #0f172a;
+      color: #ffffff;
+      padding: 10px 18px;
+      border-radius: 9999px;
+      font-size: 13px;
+      font-weight: 600;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.22s ease, transform 0.22s ease;
+      z-index: 100;
+      white-space: nowrap;
+      max-width: 92vw;
+      text-align: center;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+  </style>
+</head>
+<body>
+
+  <main class="phone-shell">
+    <!-- Top Hero Header (Clean Client-Ready — No Customize Button) -->
+    <header class="hero-gradient text-white px-5 pt-5 pb-6">
+      <div class="flex items-center justify-between mb-4 relative z-10">
+        <span class="inline-flex items-center gap-1.5 text-[11px] font-semibold tracking-wide uppercase bg-white/10 border border-white/15 px-2.5 py-1 rounded-full text-amber-300">
+          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M1.42 9a16 16 0 0 1 21.16 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><circle cx="12" cy="20" r="1"/></svg>
+          NFC + QR Smart Card
+        </span>
+        <div class="flex items-center gap-1.5">
+          <button id="openQrBtn" type="button" title="Show QR Code" class="inline-flex items-center gap-1 text-[11px] font-bold text-slate-900 bg-amber-400 hover:bg-amber-300 px-2.5 py-1 rounded-full shadow-sm transition active:scale-[0.97]">
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="3" height="3"/><line x1="21" y1="14" x2="21" y2="14.01"/><line x1="21" y1="21" x2="17" y2="21"/><line x1="21" y1="18" x2="21" y2="21"/></svg>
+            Show QR
+          </button>
+          <span class="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-300 bg-emerald-500/15 border border-emerald-400/25 px-2 py-1 rounded-full">
+            <svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+            Verified
+          </span>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-3.5 relative z-10">
+        <!-- Logo Image or Auto-Initials Fallback -->
+        <div id="bizLogoWrap" class="w-16 h-16 rounded-2xl bg-gradient-to-br from-amber-400 to-orange-500 flex items-center justify-center text-slate-950 font-extrabold text-xl shadow-lg shrink-0 overflow-hidden border-2 border-white/20">
+          <img id="bizLogoImg" src="" alt="Business Logo" class="w-full h-full object-cover hidden" />
+          <span id="bizAvatarText">SC</span>
+        </div>
+        <div class="min-w-0">
+          <h1 id="bizName" class="text-xl font-extrabold tracking-tight leading-tight truncate">Spice Courtyard Cafe</h1>
+          <p id="bizTagline" class="text-xs text-slate-300 mt-0.5 truncate">Fresh Food • Warm Service • Open Daily</p>
+          <div class="flex items-center gap-2 mt-1.5">
+            <span id="bizCategoryBadge" class="text-[11px] font-medium bg-amber-400/20 text-amber-300 px-2 py-0.5 rounded-md">Restaurant &amp; Cafe</span>
+            <span class="text-[11px] text-slate-300 flex items-center gap-1">
+              <svg class="w-3 h-3 text-amber-400 fill-amber-400" viewBox="0 0 24 24"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+              Google Reviews
+            </span>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Body -->
+    <div class="px-4 py-5 space-y-4">
+
+      <!-- Quick Action Bar: Menu & Payment -->
+      <section id="quickActionsBar" class="grid grid-cols-2 gap-2.5">
+        <button id="openMenuBtn" type="button" class="flex items-center justify-center gap-2 bg-white hover:bg-slate-50 border border-slate-200 rounded-2xl py-3 px-3 text-sm font-bold text-slate-900 shadow-sm transition active:scale-[0.98]">
+          <svg class="w-4 h-4 text-orange-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+          <span id="menuBtnLabel">View Menu</span>
+        </button>
+        <button id="openUpiBtn" type="button" class="flex items-center justify-center gap-2 bg-white hover:bg-slate-50 border border-slate-200 rounded-2xl py-3 px-3 text-sm font-bold text-slate-900 shadow-sm transition active:scale-[0.98]">
+          <svg class="w-4 h-4 text-emerald-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>
+          Pay via UPI
+        </button>
+      </section>
+
+      <!-- AI Google Review Generator Card -->
+      <section class="bg-white rounded-3xl p-4 border border-slate-200/90 shadow-sm">
+        <div class="flex items-center justify-between gap-2 mb-3">
+          <div>
+            <h2 class="text-base font-extrabold text-slate-900">Rate Your Experience</h2>
+            <p class="text-xs text-slate-500">Pick stars &amp; tags to draft your Google review fast</p>
+          </div>
+          <!-- Language Toggle -->
+          <div class="flex bg-slate-100 rounded-full p-0.5 border border-slate-200 shrink-0" role="group" aria-label="Review Language">
+            <button type="button" data-lang="en" class="lang-btn text-[11px] font-bold px-2.5 py-1 rounded-full bg-white text-slate-900 shadow-sm">EN</button>
+            <button type="button" data-lang="hinglish" class="lang-btn text-[11px] font-bold px-2.5 py-1 rounded-full text-slate-500">HI</button>
+          </div>
+        </div>
+
+        <!-- Star Selector (1-5 all equal access to Google Review, policy compliant) -->
+        <div class="flex items-center justify-center gap-2 py-2.5 bg-slate-50 rounded-2xl border border-slate-100 mb-3.5" id="starContainer">
+          <button type="button" class="star-btn active" data-star="1" aria-label="1 star">
+            <svg class="w-8 h-8 text-slate-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+          </button>
+          <button type="button" class="star-btn active" data-star="2" aria-label="2 stars">
+            <svg class="w-8 h-8 text-slate-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+          </button>
+          <button type="button" class="star-btn active" data-star="3" aria-label="3 stars">
+            <svg class="w-8 h-8 text-slate-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+          </button>
+          <button type="button" class="star-btn active" data-star="4" aria-label="4 stars">
+            <svg class="w-8 h-8 text-slate-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+          </button>
+          <button type="button" class="star-btn active" data-star="5" aria-label="5 stars">
+            <svg class="w-8 h-8 text-slate-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+          </button>
+        </div>
+
+        <!-- Highlight Tags -->
+        <div class="mb-3">
+          <div class="flex items-center justify-between mb-1.5">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500">What stood out?</span>
+            <span id="ratingHint" class="text-[11px] font-semibold text-amber-600">5/5 • Loved it</span>
+          </div>
+          <div id="tagsContainer" class="flex flex-wrap gap-1.5"></div>
+        </div>
+
+        <!-- AI Generated Editable Review Box -->
+        <div class="relative mb-3">
+          <textarea
+            id="reviewOutput"
+            rows="4"
+            class="w-full rounded-2xl border border-slate-200 bg-slate-50/70 focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-100 outline-none p-3.5 text-sm leading-relaxed text-slate-800 resize-none transition"
+            placeholder="Your review draft will appear here..."
+          ></textarea>
+          <div class="flex items-center justify-between mt-1 px-1">
+            <p class="text-[10.5px] text-slate-400">Feel free to edit in your own words before posting.</p>
+            <span id="draftCounter" class="text-[10.5px] font-semibold text-slate-400">1/16</span>
+          </div>
+        </div>
+
+        <!-- AI Regenerate & Copy Buttons -->
+        <div class="flex gap-2 mb-2.5">
+          <button id="regenBtn" type="button" class="flex-1 flex items-center justify-center gap-1.5 bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-xs py-2.5 px-3 rounded-xl transition active:scale-[0.98]">
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
+            New AI Draft
+          </button>
+          <button id="copyOnlyBtn" type="button" class="flex items-center justify-center gap-1.5 bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-xs py-2.5 px-4 rounded-xl transition active:scale-[0.98]">
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+            Copy
+          </button>
+        </div>
+
+        <!-- Main CTA -->
+        <button id="copyAndGoBtn" type="button" class="pulse-ring w-full flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm py-3.5 px-4 rounded-2xl shadow-lg shadow-blue-600/25 transition active:scale-[0.98]">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor"><path d="M21.35 11.1h-9.17v2.73h6.51c-.33 3.81-3.5 5.44-6.5 5.44C8.36 19.27 5 16.25 5 12c0-4.1 3.2-7.27 7.2-7.27 3.09 0 4.9 1.97 4.9 1.97L19 4.72S16.56 2 12.1 2C6.42 2 2.03 6.8 2.03 12c0 5.05 4.13 10 10.22 10 5.35 0 9.25-3.67 9.25-9.09 0-1.15-.15-1.81-.15-1.81z"/></svg>
+          Copy &amp; Post on Google
+        </button>
+
+        <div class="text-center mt-2">
+          <a id="directReviewLink" href="https://g.page/r/example/review" target="_blank" rel="noopener noreferrer" class="text-[11px] font-medium text-slate-500 hover:text-blue-600 underline underline-offset-2">
+            Or open Google Review directly without a draft
+          </a>
+        </div>
+      </section>
+
+      <!-- Social Media Connections -->
+      <section class="bg-white rounded-3xl p-4 border border-slate-200/90 shadow-sm">
+        <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-500 mb-3">Connect With Us</h3>
+        <div class="grid grid-cols-2 gap-2.5">
+          <a id="waLink" href="https://wa.me/919876543210" target="_blank" rel="noopener noreferrer" class="flex items-center gap-2.5 p-3 rounded-2xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200/70 transition">
+            <span class="w-8 h-8 rounded-xl bg-emerald-500 text-white flex items-center justify-center shrink-0">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>
+            </span>
+            <div class="min-w-0">
+              <div class="text-xs font-bold text-slate-900">WhatsApp</div>
+              <div class="text-[10.5px] text-emerald-700 truncate">Chat / Order</div>
+            </div>
+          </a>
+
+          <a id="igLink" href="https://instagram.com" target="_blank" rel="noopener noreferrer" class="flex items-center gap-2.5 p-3 rounded-2xl bg-pink-50 hover:bg-pink-100 border border-pink-200/70 transition">
+            <span class="w-8 h-8 rounded-xl bg-gradient-to-tr from-amber-500 via-pink-500 to-purple-600 text-white flex items-center justify-center shrink-0">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="2" y="2" width="20" height="20" rx="5"/><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"/><line x1="17.5" y1="6.5" x2="17.51" y2="6.5"/></svg>
+            </span>
+            <div class="min-w-0">
+              <div class="text-xs font-bold text-slate-900">Instagram</div>
+              <div class="text-[10.5px] text-pink-700 truncate">Follow Updates</div>
+            </div>
+          </a>
+
+          <a id="fbLink" href="https://facebook.com" target="_blank" rel="noopener noreferrer" class="flex items-center gap-2.5 p-3 rounded-2xl bg-blue-50 hover:bg-blue-100 border border-blue-200/70 transition">
+            <span class="w-8 h-8 rounded-xl bg-blue-600 text-white flex items-center justify-center shrink-0">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor"><path d="M14 13.5h2.5l1-4H14v-2c0-1.03 0-2 2-2h1.5V2.14c-.326-.043-1.557-.14-2.857-.14C11.928 2 10 3.657 10 6.7v2.8H7v4h3V22h4v-8.5z"/></svg>
+            </span>
+            <div class="min-w-0">
+              <div class="text-xs font-bold text-slate-900">Facebook</div>
+              <div class="text-[10.5px] text-blue-700 truncate">Visit Page</div>
+            </div>
+          </a>
+
+          <a id="mapLink" href="https://maps.google.com" target="_blank" rel="noopener noreferrer" class="flex items-center gap-2.5 p-3 rounded-2xl bg-amber-50 hover:bg-amber-100 border border-amber-200/70 transition">
+            <span class="w-8 h-8 rounded-xl bg-amber-500 text-white flex items-center justify-center shrink-0">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+            </span>
+            <div class="min-w-0">
+              <div class="text-xs font-bold text-slate-900">Directions</div>
+              <div class="text-[10.5px] text-amber-800 truncate">Open in Maps</div>
+            </div>
+          </a>
+        </div>
+      </section>
+
+      <!-- Subtle Footer -->
+      <footer class="text-center text-[11px] text-slate-400 pt-1">
+        <p id="footerPhone">Call: +91 98765 43210 • Thank you for visiting!</p>
+      </footer>
+    </div>
+  </main>
+
+  <!-- Digital Menu Modal -->
+  <div id="menuModal" class="hidden fixed inset-0 z-50 modal-backdrop flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-white w-full max-w-[440px] max-h-[85vh] rounded-t-3xl sm:rounded-3xl overflow-hidden flex flex-col shadow-2xl">
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+        <div>
+          <h3 id="menuModalTitle" class="text-base font-extrabold text-slate-900">Digital Menu</h3>
+          <p class="text-xs text-slate-500">Popular items &amp; pricing</p>
+        </div>
+        <button type="button" data-close-modal="menuModal" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-600 font-bold">✕</button>
+      </div>
+      <div id="menuItemsList" class="p-4 overflow-y-auto space-y-4"></div>
+      <div id="menuExternalFooter" class="px-4 py-3 border-t border-slate-100 bg-slate-50">
+        <a id="fullMenuPdfLink" href="#" target="_blank" rel="noopener noreferrer" class="w-full block text-center bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold py-2.5 rounded-xl transition">
+          Open Full PDF / Online Menu
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <!-- UPI Payment Modal -->
+  <div id="upiModal" class="hidden fixed inset-0 z-50 modal-backdrop flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-white w-full max-w-[440px] rounded-t-3xl sm:rounded-3xl overflow-hidden shadow-2xl">
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+        <div>
+          <h3 class="text-base font-extrabold text-slate-900">Quick UPI Payment</h3>
+          <p class="text-xs text-slate-500">Pay via PhonePe, GPay or Paytm</p>
+        </div>
+        <button type="button" data-close-modal="upiModal" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-600 font-bold">✕</button>
+      </div>
+      <div class="p-5 text-center space-y-4">
+        <div class="bg-emerald-50 border border-emerald-200 rounded-2xl p-4">
+          <p class="text-xs text-emerald-700 font-semibold uppercase tracking-wider">UPI ID</p>
+          <p id="upiIdDisplay" class="text-base font-extrabold text-slate-900 mt-1 break-all">spicecourtyard@upi</p>
+          <button id="copyUpiBtn" type="button" class="mt-3 inline-flex items-center gap-1.5 bg-white border border-emerald-300 text-emerald-800 text-xs font-bold px-3.5 py-1.5 rounded-full hover:bg-emerald-100 transition">
+            Copy UPI ID
+          </button>
+        </div>
+        <a id="upiDeepLink" href="upi://pay?pa=spicecourtyard@upi&pn=Spice%20Courtyard%20Cafe&cu=INR" class="block w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm py-3 rounded-2xl transition">
+          Open UPI App to Pay
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <!-- Share / Show QR Code Modal (For Staff & Printable QR) -->
+  <div id="qrModal" class="hidden fixed inset-0 z-50 modal-backdrop flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-white w-full max-w-[440px] rounded-t-3xl sm:rounded-3xl overflow-hidden shadow-2xl">
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+        <div>
+          <h3 id="qrModalTitle" class="text-base font-extrabold text-slate-900">Scan QR Code</h3>
+          <p class="text-xs text-slate-500">Show this screen to customers to scan &amp; review</p>
+        </div>
+        <button type="button" data-close-modal="qrModal" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-600 font-bold">✕</button>
+      </div>
+      <div class="p-5 text-center space-y-4">
+        <div class="inline-flex flex-col items-center justify-center bg-white border-2 border-slate-200 rounded-3xl p-5 shadow-inner mx-auto">
+          <div id="qrCanvasBox" class="w-[200px] h-[200px] flex items-center justify-center"></div>
+          <p id="qrBizLabel" class="text-xs font-extrabold text-slate-900 mt-3 max-w-[200px] truncate"></p>
+          <p class="text-[10.5px] font-medium text-slate-500 mt-0.5">Scan with Camera or Google Lens</p>
+        </div>
+        <p id="qrUrlDisplay" class="text-[11px] text-slate-500 bg-slate-50 border border-slate-100 rounded-xl px-3 py-2 break-all"></p>
+        <div class="grid grid-cols-3 gap-2">
+          <button id="copyQrLinkBtn" type="button" class="bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-xs py-2.5 px-2 rounded-xl transition active:scale-[0.98]">Copy Link</button>
+          <button id="shareQrBtn" type="button" class="bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs py-2.5 px-2 rounded-xl transition active:scale-[0.98]">Share</button>
+          <button id="downloadQrBtn" type="button" class="bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs py-2.5 px-2 rounded-xl transition active:scale-[0.98]">Download</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- In-page Toast -->
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    // =========================================================================
+    // CLIENT BUSINESS CONFIG — EDIT ONLY THIS SECTION FOR EACH NEW CLIENT
+    // =========================================================================
+    // How to add a business logo:
+    //   Option A (URL):      logoUrl: "https://yourdomain.com/client-logo.png"
+    //   Option B (Uploaded): Convert image to base64 & paste: "data:image/png;base64,..."
+    //   Option C (Blank):    logoUrl: ""  -> Shows clean 2-letter initials automatically.
+    // =========================================================================
+    const BUSINESS_CONFIG = {
+      name: "Spice Courtyard Cafe",
+      tagline: "Fresh Food • Warm Service • Open Daily",
+      category: "restaurant", // "restaurant" | "salon" | "clinic" | "retail"
+      logoUrl: "", // Paste HTTPS image URL or base64 data URI here
+      phone: "919876543210",
+      cardUrl: "https://kolemannu2-jpg.github.io/review-card/", // Your live GitHub Pages URL for QR
+      reviewUrl: "https://g.page/r/example/review", // Google Business Profile -> Ask for reviews link
+      instagram: "https://instagram.com",
+      facebook: "https://facebook.com",
+      maps: "https://maps.google.com",
+      menuButtonLabel: "View Menu", // e.g., "View Menu", "Services & Rates", "Price List"
+      menuUrl: "", // Optional external PDF/Drive menu URL (leave "" to hide footer button)
+      upiId: "spicecourtyard@upi",
+      showUpi: true // Set false to hide "Pay via UPI" button
+    };
+
+    // =========================================================================
+    // CATEGORY TAGS, SAMPLE MENU & 16+ NATURAL TEMPLATES PER CATEGORY (EN + HI)
+    // =========================================================================
+    const CATEGORY_DATA = {
+      restaurant: {
+        label: "Restaurant & Cafe",
+        tags: [
+          { id: "food", en: "Delicious Food", hinglish: "Taste Bahut Accha" },
+          { id: "service", en: "Fast Service", hinglish: "Fast Service" },
+          { id: "staff", en: "Friendly Staff", hinglish: "Staff Polite" },
+          { id: "ambience", en: "Great Ambience", hinglish: "Accha Ambience" },
+          { id: "value", en: "Worth the Price", hinglish: "Value for Money" },
+          { id: "clean", en: "Clean & Hygienic", hinglish: "Saaf-Suthra" }
+        ],
+        menu: [
+          { group: "Starters & Snacks", items: [{ name: "Paneer Tikka Platter", price: "₹249" }, { name: "Crispy Peri Peri Fries", price: "₹149" }, { name: "Veg Manchurian Dry", price: "₹199" }] },
+          { group: "Main Course", items: [{ name: "Butter Paneer Masala", price: "₹269" }, { name: "Dal Makhani", price: "₹229" }, { name: "Tandoori Butter Naan", price: "₹55" }] },
+          { group: "Beverages", items: [{ name: "Cold Coffee w/ Ice Cream", price: "₹129" }, { name: "Masala Chai Kulhad", price: "₹45" }, { name: "Fresh Lime Soda", price: "₹79" }] }
+        ],
+        enHigh: [
+          (n, f) => `Had a wonderful meal at ${n}! The ${f} really stood out. Will definitely come back with family.`,
+          (n, f) => `Really impressed with ${n}. Everything from ${f} was spot on. One of my favourite food spots in town.`,
+          (n, f) => `Visited ${n} today and genuinely loved it. Special shoutout to the ${f}. Fresh, tasty, and well managed.`,
+          (n, f) => `Five stars for ${n}! We enjoyed every bite, especially the ${f}. Totally worth recommending to friends.`,
+          (n, f) => `Great dining experience at ${n}. The ${f} made our evening special. Looking forward to visiting again soon.`,
+          (n, f) => `Stopped by ${n} on a friend's suggestion and wasn't disappointed. Loved the ${f}. Consistent quality throughout.`,
+          (n, f) => `Such a cozy spot! At ${n}, the ${f} really impressed everyone at our table. Honest pricing too.`,
+          (n, f) => `Always a pleasant visit to ${n}. Their ${f} never misses. Easily a reliable choice for lunch or dinner.`,
+          (n, f) => `Really enjoyed our time at ${n}. Good portion sizes and the ${f} exceeded expectations. Highly recommended!`,
+          (n, f) => `Dropped in casually at ${n} and ended up loving the whole experience. Big thumbs up for the ${f}.`,
+          (n, f) => `Warm vibes and great taste at ${n}. The ${f} made it a memorable meal. Happy to leave a 5-star review.`,
+          (n, f) => `Tried ${n} for the first time and everything was freshly prepared. Really appreciated the ${f}.`,
+          (n, f) => `If you're looking for a good place to eat nearby, try ${n}. The ${f} are definitely their strong points.`,
+          (n, f) => `Super happy with our dinner at ${n}. Comfortable seating and genuinely loved the ${f}.`,
+          (n, f) => `Clean setup, tasty menu, and zero hassle. ${n} really delivers on ${f}. Will be back for more!`,
+          (n, f) => `Wonderful hospitality at ${n}. The ${f} left a really good impression on all of us. Keep it up!`
+        ],
+        enMid: [
+          (n, f) => `Good visit to ${n} overall. Liked the ${f}, and a couple of small tweaks would make it a solid 5-star spot.`,
+          (n, f) => `Decent food and comfortable vibe at ${n}. The ${f} was nice; service speed could be slightly quicker during rush hours.`,
+          (n, f) => `Had an okay-to-good meal at ${n}. Enjoyed the ${f}, though consistency can be improved a little.`,
+          (n, f) => `Nice enough place at ${n}. The ${f} stood out, and I'm sure they'll keep getting better.`
+        ],
+        enLow: [
+          (n, f) => `Visited ${n} today and felt the meal fell short of expectations. Sharing honest feedback so the team can improve.`,
+          (n, f) => `My experience at ${n} wasn't great this time. Hope the kitchen and service team look into consistency.`,
+          (n, f) => `Expected better from ${n}. There is clear room for improvement in taste and order handling.`
+        ],
+        hiHigh: [
+          (n, f) => `${n} par khana bahut hi tasty tha! Yahan ki ${f} mujhe sabse zyada pasand aayi. Dobara zaroor aayenge.`,
+          (n, f) => `${n} ka experience ekdum top-notch raha. Khaaskar ${f} kamaal ki thi. Price aur quality dono sahi lage.`,
+          (n, f) => `Abhi ${n} visit kiya aur maza aa gaya. ${f} lajawab thi. Doston ke saath zaroor try kariye!`,
+          (n, f) => `Family ke saath ${n} aaye the, sabko bahut pasand aaya. Yahan ki ${f} sach mein awesome hai.`,
+          (n, f) => `Pehli baar ${n} try kiya aur dil khush ho gaya. Fresh food aur ${f} dono bilkul perfect the.`,
+          (n, f) => `Shehar mein acchi jagah dhoondh rahe ho to ${n} zaroor jao. ${f} ke liye 5 stars!`,
+          (n, f) => `${n} mein dinner karke bahut accha laga. Khaane ka taste aur ${f} dono mind-blowing the.`,
+          (n, f) => `Is rate mein itni acchi quality kam hi milti hai. ${n} ki ${f} bilkul value for money hai.`,
+          (n, f) => `Weekend par ${n} gaye the, bheed ke baawjood ${f} bilkul smooth rahi. Bahut badhiya jagah hai!`,
+          (n, f) => `Yahan aakar kabhi nirasha nahi hoti. ${n} ki ${f} hamesha consistent aur fresh rehti hai.`,
+          (n, f) => `Dost ke kehne par ${n} aaya tha aur ab regular customer ban gaya hoon. ${f} ekdum mast hai.`,
+          (n, f) => `Cleanliness aur swaad dono ka perfect combo hai ${n}. Khaaskar ${f} kaafi impressive lagi.`,
+          (n, f) => `Garma-garam khana aur shaandar hospitality! ${n} mein ${f} ne poora experience yaadgar bana diya.`,
+          (n, f) => `Chai, snacks aur main course sab fresh tha. ${n} ki ${f} sach mein taarif ke kaabil hai.`,
+          (n, f) => `Kaafi accha atmosphere hai ${n} ka. ${f} dekhkar lagta hai team poori mehnat se kaam karti hai.`,
+          (n, f) => `Maza aa gaya ${n} aakar! Quantity bhi acchi thi aur ${f} bhi number one.`
+        ],
+        hiMid: [
+          (n, f) => `${n} par overall theek experience raha. ${f} acchi lagi, thoda aur improvement ho to 5 star ban jayega.`,
+          (n, f) => `Khana theek tha aur ${f} pasand aayi. Rush time mein service thodi aur fast ho sakti hai.`,
+          (n, f) => `${n} decent jagah hai. ${f} achhi lagi, agli baar aur better experience ki ummeed hai.`,
+          (n, f) => `Normal visit raha ${n} mein. ${f} acchi thi, kuch dishes mein aur flavor aa sakta hai.`
+        ],
+        hiLow: [
+          (n, f) => `Aaj ${n} par experience utna accha nahi raha. Ummid hai team taste aur service par dhyan degi.`,
+          (n, f) => `${n} visit kiya tha par kaafi sudhaar ki zaroorat hai. Honest feedback share kar raha hoon.`,
+          (n, f) => `Quality aur service dono expect kiye hue level par nahi the. Better management ki ummeed hai.`
+        ]
+      },
+      salon: {
+        label: "Salon & Spa",
+        tags: [
+          { id: "haircut", en: "Great Styling", hinglish: "Best Haircut/Style" },
+          { id: "staff", en: "Polite Staff", hinglish: "Staff Helpful" },
+          { id: "clean", en: "Very Hygienic", hinglish: "Bilkul Clean" },
+          { id: "products", en: "Quality Products", hinglish: "Accha Product" },
+          { id: "value", en: "Fair Pricing", hinglish: "Sahi Rate" },
+          { id: "wait", en: "On-Time Service", hinglish: "Time Par Kaam" }
+        ],
+        menu: [
+          { group: "Hair Services", items: [{ name: "Classic Haircut & Wash", price: "₹299" }, { name: "Beard Trim & Styling", price: "₹149" }, { name: "Hair Spa Treatment", price: "₹799" }] },
+          { group: "Skin & Grooming", items: [{ name: "Detan Cleanup", price: "₹599" }, { name: "Glow Facial", price: "₹1,199" }, { name: "Head Massage (20m)", price: "₹249" }] }
+        ],
+        enHigh: [
+          (n, f) => `Loved my grooming session at ${n}! The ${f} really impressed me. Will definitely book my next visit here.`,
+          (n, f) => `Best salon experience I've had in a while. At ${n}, the ${f} were completely on point.`,
+          (n, f) => `Got a fresh look at ${n} today and couldn't be happier. Big thanks for the ${f}!`,
+          (n, f) => `Super clean salon with skilled professionals. ${n} really delivers on ${f}.`,
+          (n, f) => `They actually listen to what style you want! Really appreciated the ${f} at ${n}.`,
+          (n, f) => `Five stars to ${n}! Smooth appointment, zero rushing, and amazing ${f}.`,
+          (n, f) => `Tried ${n} for the first time and I'm definitely becoming a regular. Loved the ${f}.`,
+          (n, f) => `Relaxing vibe and genuine care at ${n}. The ${f} made the whole visit worth it.`,
+          (n, f) => `Walked out feeling refreshed and confident thanks to ${n}. Standout ${f}!`,
+          (n, f) => `Honest suggestions without pushing unnecessary treatments. Loved the ${f} at ${n}.`,
+          (n, f) => `Great attention to detail at ${n}. Everything from ${f} felt professional and tidy.`,
+          (n, f) => `Quick, neat, and stylish finish at ${n}. Easily recommending them for ${f}.`,
+          (n, f) => `My go-to place now! ${n} maintains great standards, especially with ${f}.`,
+          (n, f) => `Very comfortable environment and courteous team at ${n}. Thumbs up for ${f}.`,
+          (n, f) => `Happy with both the result and the pricing at ${n}. Special thanks for the ${f}.`,
+          (n, f) => `Consistent quality every single visit. ${n} knows how to nail ${f}.`
+        ],
+        enMid: [
+          (n, f) => `Decent salon visit at ${n}. Liked the ${f}, though wait time could be shorter on weekends.`,
+          (n, f) => `Good overall experience at ${n}. The ${f} was nice, with slight room to polish finishing.`,
+          (n, f) => `Satisfied with ${n} for a quick trim. Appreciated the ${f}.`,
+          (n, f) => `Nice clean setup at ${n}. ${f} stood out, hoping for even smoother service next time.`
+        ],
+        enLow: [
+          (n, f) => `Visited ${n} today and wasn't fully satisfied with the finish. Hope the team improves attention to detail.`,
+          (n, f) => `Had a longer wait than promised at ${n} and the outcome was below expectations.`,
+          (n, f) => `Sharing honest feedback so ${n} can improve scheduling and service consistency.`
+        ],
+        hiHigh: [
+          (n, f) => `${n} par grooming experience ekdum kamaal raha! ${f} ne mera din bana diya.`,
+          (n, f) => `Haircut bilkul waisa hi mila jaisa maine bataya tha. ${n} ki ${f} bahut acchi hai.`,
+          (n, f) => `Kaafi saaf-suthra salon hai ${n}. Yahan ki ${f} sach mein 5-star level ki hai.`,
+          (n, f) => `Staff bilkul bina jaldi kiye aaram se kaam karta hai. ${n} mein ${f} bahut pasand aayi.`,
+          (n, f) => `Ab se mera fix salon ${n} hi hai. ${f} ke maamle mein koi mukabla nahi.`,
+          (n, f) => `Pehli baar ${n} aaya tha aur result super stylish nikla. ${f} ekdum top-notch thi.`,
+          (n, f) => `Sahi rate aur genuine products! ${n} ki ${f} dekhkar bahut khushi hui.`,
+          (n, f) => `Beard styling aur facial dono awesome hue. Thank you ${n} team, ${f} mast rahi!`,
+          (n, f) => `Appointment time par mil gaya aur kaam bhi neat tha. ${n} ki ${f} ko full marks.`,
+          (n, f) => `Yahan koi zabardasti extra service nahi bechte, seedha kaam ki baat. ${n} ki ${f} best lagi.`,
+          (n, f) => `Bahut hi relaxing mahaul hai ${n} ka. ${f} ki wajah se pura stress door ho gaya.`,
+          (n, f) => `Doston ko bhi suggest karunga ${n}. Unki ${f} bilkul professional hai.`,
+          (n, f) => `Tools aur towels bilkul hygienic the. ${n} mein ${f} dekhkar bharosa ban gaya.`,
+          (n, f) => `Fresh look mil gaya aaj ${n} se! ${f} ke liye taarif banti hai.`,
+          (n, f) => `Choti-choti finishing details par dhyan dete hain. ${n} ki ${f} lajawab hai.`,
+          (n, f) => `Bahut badhiya service aur polite behavior. ${n} zaroor visit kariye, ${f} awesome hai.`
+        ],
+        hiMid: [
+          (n, f) => `${n} par overall theek raha. ${f} acchi thi, weekend par thoda waiting kam ho jaye to badhiya.`,
+          (n, f) => `Normal trim ke liye ${n} sahi jagah hai. ${f} pasand aayi.`,
+          (n, f) => `Kaam accha hua par thoda aur finishing better ho sakti thi. ${f} acchi lagi.`,
+          (n, f) => `Decent experience raha ${n} mein. Agli baar aur better service ki ummeed hai.`
+        ],
+        hiLow: [
+          (n, f) => `Aaj ${n} par result expect kiye hue level ka nahi tha. Improvement ki zaroorat hai.`,
+          (n, f) => `Waiting kaafi zyada tha aur service mein jaldi dikhi. Honest feedback de raha hoon.`,
+          (n, f) => `Staff ko customer ki requirement aur dhyan se samajhni chahiye.`
+        ]
+      },
+      clinic: {
+        label: "Clinic & Dental",
+        tags: [
+          { id: "doctor", en: "Caring Doctor", hinglish: "Doctor Behad Acche" },
+          { id: "explain", en: "Clear Guidance", hinglish: "Sahi Jankari" },
+          { id: "clean", en: "Clean Clinic", hinglish: "Saaf Clinic" },
+          { id: "wait", en: "Short Wait Time", hinglish: "Kam Wait Time" },
+          { id: "staff", en: "Helpful Staff", hinglish: "Staff Polite" },
+          { id: "value", en: "Honest Consultation", hinglish: "Sahi Fees" }
+        ],
+        menu: [
+          { group: "Consultations & Care", items: [{ name: "General Checkup", price: "₹300" }, { name: "Dental Scaling & Polish", price: "₹800" }, { name: "Follow-up Visit", price: "₹150" }] }
+        ],
+        enHigh: [
+          (n, f) => `Very reassuring experience at ${n}. The ${f} made me feel completely comfortable during the visit.`,
+          (n, f) => `Genuinely grateful for the care at ${n}. Everything from ${f} was handled with patience.`,
+          (n, f) => `Clean, well-organized, and trustworthy clinic. ${n} really shines with ${f}.`,
+          (n, f) => `The doctor listened carefully and explained every step clearly. Great ${f} at ${n}!`,
+          (n, f) => `Five stars for ${n}. Smooth booking, transparent advice, and wonderful ${f}.`,
+          (n, f) => `Visited ${n} with a family member and we felt very well looked after. Standout ${f}.`,
+          (n, f) => `No unnecessary tests or rush—just honest medical care. Appreciate the ${f} at ${n}.`,
+          (n, f) => `Very hygienic clinic and polite support team at ${n}. Totally satisfied with the ${f}.`,
+          (n, f) => `Was nervous at first, but ${n} made the consultation easy and stress-free. Big plus for ${f}.`,
+          (n, f) => `Hard to find clinics that value both time and patience. ${n} delivers great ${f}.`,
+          (n, f) => `My go-to clinic in the area. Consistent ${f} every time we visit ${n}.`,
+          (n, f) => `Clear diagnosis and gentle treatment at ${n}. Really pleased with the ${f}.`,
+          (n, f) => `Friendly reception and attentive doctor at ${n}. Happy to recommend them for ${f}.`,
+          (n, f) => `Very reasonable consultation fees and spotless premises at ${n}. Loved the ${f}.`,
+          (n, f) => `Prompt attention and thoughtful follow-up guidance at ${n}. Excellent ${f}.`,
+          (n, f) => `Professional, calm, and deeply caring environment at ${n}. Special mention to the ${f}.`
+        ],
+        enMid: [
+          (n, f) => `Good consultation at ${n}. Liked the ${f}, though the wait time was a bit longer than expected.`,
+          (n, f) => `Reliable clinic with helpful guidance. ${f} was appreciated, scheduling could be tighter.`,
+          (n, f) => `Decent experience at ${n}. Satisfactory advice and ${f}.`,
+          (n, f) => `Clean setup and polite staff at ${n}. Hoping for slightly faster check-in next time.`
+        ],
+        enLow: [
+          (n, f) => `Visited ${n} today and had a frustrating wait. Better appointment coordination would help.`,
+          (n, f) => `Felt the consultation was rushed. Sharing honest feedback so patient communication improves.`,
+          (n, f) => `Expected smoother management at ${n}. Hope the team looks into front-desk organization.`
+        ],
+        hiHigh: [
+          (n, f) => `${n} par bahut hi bharosemand ilaj aur salah mili. Yahan ki ${f} sach mein acchi hai.`,
+          (n, f) => `Doctor ne saari baat aaram se suni aur samjhayi. ${n} ki ${f} ko 5 stars!`,
+          (n, f) => `Bilkul saaf-suthra clinic aur polite staff. ${n} mein ${f} dekhkar man shaant ho gaya.`,
+          (n, f) => `Bina kisi faltu kharche ya test ke sahi guidance mila. ${n} ki ${f} kaafi honest hai.`,
+          (n, f) => `Family ke liye ab yahi sabse trusted clinic hai. ${n} mein ${f} hamesha best rehti hai.`,
+          (n, f) => `Pehle dar lag raha tha par ${n} par bahut comfort mila. Thank you for the ${f}!`,
+          (n, f) => `Kam waiting time aur poora dhyan se checkup hua. ${n} ki ${f} taarif ke kaabil hai.`,
+          (n, f) => `Fees bilkul jaayaz hai aur treatment gentle tha. ${n} mein ${f} pasand aayi.`,
+          (n, f) => `Reception staff bhi cooperative hai aur doctor behad humble. ${n} ki ${f} ekdum top hai.`,
+          (n, f) => `Hygiene ka poora dhyan rakha jata hai ${n} mein. ${f} ne bharosa jeet liya.`,
+          (n, f) => `Har sawaal ka seedha aur samajh aane wala jawab mila. ${n} ki ${f} super rahi.`,
+          (n, f) => `Bahut smooth consultation raha aaj ${n} par. ${f} ke liye zaroor recommend karunga.`,
+          (n, f) => `Chote bachhon aur buzurgon ke liye bilkul safe aur caring clinic hai ${n}. ${f} best lagi.`,
+          (n, f) => `Time ki value karne wala clinic hai ${n}. ${f} aur discipline dono badhiya hain.`,
+          (n, f) => `Follow-up ke liye bhi acche se guide kiya gaya. ${n} ki ${f} kamaal hai.`,
+          (n, f) => `Asli doctor wahi jo patient ko tasalli de—${n} mein ${f} bilkul waisi hi hai.`
+        ],
+        hiMid: [
+          (n, f) => `${n} par overall theek consultation raha. ${f} acchi thi, waiting thoda kam ho sakta hai.`,
+          (n, f) => `Sahi salah mili aur ${f} pasand aayi. Appointment time aur strict ho to behtar.`,
+          (n, f) => `Clean clinic hai ${n}. ${f} acchi lagi, bas check-in thoda fast ho sakta hai.`,
+          (n, f) => `Decent experience raha. Agli baar aur smooth management ki ummeed hai.`
+        ],
+        hiLow: [
+          (n, f) => `Aaj ${n} mein waiting time kaafi zyada tha. Appointment management improve karna chahiye.`,
+          (n, f) => `Consultation thoda jaldbazi mein laga. Behtar communication ki ummeed hai.`,
+          (n, f) => `Front-desk coordination aur time par bulane par dhyan dene ki zaroorat hai.`
+        ]
+      },
+      retail: {
+        label: "Shop / Showroom",
+        tags: [
+          { id: "quality", en: "Great Quality", hinglish: "Quality Top" },
+          { id: "variety", en: "Good Collection", hinglish: "Accha Collection" },
+          { id: "staff", en: "Helpful Staff", hinglish: "Staff Cooperative" },
+          { id: "value", en: "Reasonable Price", hinglish: "Sahi Daam" },
+          { id: "billing", en: "Smooth Billing", hinglish: "Fast Billing" },
+          { id: "location", en: "Easy to Find", hinglish: "Easy Location" }
+        ],
+        menu: [
+          { group: "Featured Offers", items: [{ name: "New Season Arrivals", price: "Starting ₹499" }, { name: "Combo Value Packs", price: "Up to 20% Off" }] }
+        ],
+        enHigh: [
+          (n, f) => `Had a great shopping experience at ${n}! The ${f} really stood out. Will be back soon.`,
+          (n, f) => `Very happy with my purchase from ${n}. Loved the ${f} and genuine pricing.`,
+          (n, f) => `Found exactly what I was looking for at ${n}. Big thumbs up for the ${f}!`,
+          (n, f) => `Always a smooth experience shopping here. ${n} delivers consistently on ${f}.`,
+          (n, f) => `Five stars for ${n}! Plenty of options to pick from and great ${f}.`,
+          (n, f) => `The team patiently showed us multiple items without rushing. Loved the ${f} at ${n}.`,
+          (n, f) => `Honest prices and trustworthy quality at ${n}. Special thanks for the ${f}.`,
+          (n, f) => `Neat display, easy parking, and hassle-free checkout. ${n} excels at ${f}.`,
+          (n, f) => `One of the best local stores around! Really impressed with ${n}'s ${f}.`,
+          (n, f) => `Came in just to browse and ended up picking great items. Thanks to the ${f} at ${n}!`,
+          (n, f) => `Fresh stock and up-to-date collection at ${n}. Very satisfied with the ${f}.`,
+          (n, f) => `Polite staff who give honest recommendations instead of pushing sales. Great ${f} at ${n}.`,
+          (n, f) => `Super smooth billing and well-packed products at ${n}. Loved the ${f}.`,
+          (n, f) => `Brought my family to shop at ${n} and everyone found something nice. Standout ${f}.`,
+          (n, f) => `Reliable store for everyday and special purchases alike. ${n} gets ${f} right.`,
+          (n, f) => `Worth visiting ${n} before buying elsewhere. Their ${f} makes shopping easy.`
+        ],
+        enMid: [
+          (n, f) => `Good store with decent options. Liked the ${f} at ${n}, though more variety would be great.`,
+          (n, f) => `Satisfactory shopping visit at ${n}. Appreciated the ${f}; checkout was slightly slow.`,
+          (n, f) => `Fair experience overall at ${n}. ${f} stood out nicely.`,
+          (n, f) => `Useful local shop with okay pricing. Good ${f} overall.`
+        ],
+        enLow: [
+          (n, f) => `Visited ${n} today and couldn't find fresh stock or responsive help. Hope they improve.`,
+          (n, f) => `Shopping experience felt disorganized this time. More staff attention would really help.`,
+          (n, f) => `Expected better quality for the price at ${n}. Sharing honest feedback.`
+        ],
+        hiHigh: [
+          (n, f) => `${n} par shopping karke bahut maza aaya! Yahan ki ${f} bilkul lajawab hai.`,
+          (n, f) => `Jo cheez dhoondh raha tha woh seedha yahin mil gayi. ${n} ki ${f} best lagi.`,
+          (n, f) => `Sahi daam aur genuine quality! ${n} mein ${f} dekhkar bharosa ban gaya.`,
+          (n, f) => `Staff bina irritate hue saari variety dikhata hai. ${n} ki ${f} ko 5 stars!`,
+          (n, f) => `Latest stock aur clean showroom hai ${n}. ${f} sach mein impressive hai.`,
+          (n, f) => `Billing bilkul fast aur smooth thi. ${n} mein ${f} bahut pasand aayi.`,
+          (n, f) => `Family ke saath shopping ke liye perfect jagah hai ${n}. ${f} ekdum top-notch hai.`,
+          (n, f) => `Sirf dekhne aaya tha par ${f} dekhkar shopping kar hi li. Thank you ${n}!`,
+          (n, f) => `Local area mein isse accha store mushkil hai. ${n} ki ${f} full value for money hai.`,
+          (n, f) => `Packing aur product quality dono badhiya mile. ${n} mein ${f} bilkul solid hai.`,
+          (n, f) => `Har budget ke hisaab se options mil jaate hain ${n} mein. ${f} kamaal rahi.`,
+          (n, f) => `Easy location aur cooperative team! ${n} ki ${f} ne shopping aasaan bana di.`,
+          (n, f) => `Pehle bhi le chuka hoon aur quality aaj bhi wahi mast hai. ${n} ki ${f} awesome hai.`,
+          (n, f) => `Doston ko zaroor suggest karunga ${n}. Unki ${f} genuinely acchi hai.`,
+          (n, f) => `Koi hidden charge nahi, seedha aur transparent rate. ${n} ki ${f} best hai.`,
+          (n, f) => `Festival aur daily shopping dono ke liye badiya jagah hai ${n}. ${f} number one!`
+        ],
+        hiMid: [
+          (n, f) => `${n} theek store hai. ${f} acchi lagi, thodi aur variety aa jaye to aur badhiya.`,
+          (n, f) => `Overall decent shopping rahi ${n} par. ${f} pasand aayi, billing thodi fast ho sakti hai.`,
+          (n, f) => `Sahi experience raha. ${f} acchi thi, kuch naye designs aur add ho sakte hain.`,
+          (n, f) => `Normal local shopping ke liye achha hai ${n}. ${f} theek lagi.`
+        ],
+        hiLow: [
+          (n, f) => `Aaj ${n} par naya stock aur staff help expect kiye level par nahi the.`,
+          (n, f) => `Daam ke hisaab se quality aur behtar honi chahiye. Honest feedback share kar raha hoon.`,
+          (n, f) => `Billing aur customer handling ko aur organized karne ki zaroorat hai.`
+        ]
+      }
+    };
+
+    const RATING_LABELS = {
+      1: "1/5 • Needs improvement",
+      2: "2/5 • Could be better",
+      3: "3/5 • Okay experience",
+      4: "4/5 • Really good",
+      5: "5/5 • Loved it"
+    };
+
+    // App State (randomized initial draft so every tap feels fresh)
+    let selectedStar = 5;
+    let selectedLang = "en";
+    let selectedTagIds = new Set();
+    let draftSeed = Math.floor(Math.random() * 100);
+
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.add("show");
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(() => el.classList.remove("show"), 2600);
+    }
+
+    function getInitials(name) {
+      return (name || "BC")
+        .trim()
+        .split(/\s+/)
+        .slice(0, 2)
+        .map(w => w[0]?.toUpperCase() || "")
+        .join("") || "BC";
+    }
+
+    function sanitizePhone(p) {
+      return String(p || "").replace(/\D/g, "") || "919876543210";
+    }
+
+    function formatList(items, lang) {
+      if (!items.length) return lang === "hinglish" ? "service aur quality" : "overall service and quality";
+      if (items.length === 1) return items[0];
+      if (items.length === 2) return lang === "hinglish" ? `${items[0]} aur ${items[1]}` : `${items[0]} and ${items[1]}`;
+      return `${items.slice(0, -1).join(", ")}${lang === "hinglish" ? " aur " : ", and "}${items[items.length - 1]}`;
+    }
+
+    function applyLogo() {
+      const img = document.getElementById("bizLogoImg");
+      const fallback = document.getElementById("bizAvatarText");
+      fallback.textContent = getInitials(BUSINESS_CONFIG.name);
+
+      if (BUSINESS_CONFIG.logoUrl && BUSINESS_CONFIG.logoUrl.trim()) {
+        img.onload = () => {
+          img.classList.remove("hidden");
+          fallback.classList.add("hidden");
+        };
+        img.onerror = () => {
+          img.classList.add("hidden");
+          fallback.classList.remove("hidden");
+        };
+        img.src = BUSINESS_CONFIG.logoUrl.trim();
+      } else {
+        img.classList.add("hidden");
+        fallback.classList.remove("hidden");
+      }
+    }
+
+    function initPage() {
+      const cat = CATEGORY_DATA[BUSINESS_CONFIG.category] || CATEGORY_DATA.restaurant;
+      document.title = `${BUSINESS_CONFIG.name} — Tap & Review`;
+      applyLogo();
+
+      document.getElementById("bizName").textContent = BUSINESS_CONFIG.name;
+      document.getElementById("bizTagline").textContent = BUSINESS_CONFIG.tagline;
+      document.getElementById("bizCategoryBadge").textContent = cat.label;
+      document.getElementById("menuBtnLabel").textContent = BUSINESS_CONFIG.menuButtonLabel || "View Menu";
+      document.getElementById("footerPhone").textContent = `Call: +${sanitizePhone(BUSINESS_CONFIG.phone)} • Thank you for visiting!`;
+
+      document.getElementById("directReviewLink").href = BUSINESS_CONFIG.reviewUrl || "https://maps.google.com";
+      document.getElementById("waLink").href = `https://wa.me/${sanitizePhone(BUSINESS_CONFIG.phone)}?text=${encodeURIComponent("Hi! I tapped your NFC Smart Card.")}`;
+      document.getElementById("igLink").href = BUSINESS_CONFIG.instagram || "https://instagram.com";
+      document.getElementById("fbLink").href = BUSINESS_CONFIG.facebook || "https://facebook.com";
+      document.getElementById("mapLink").href = BUSINESS_CONFIG.maps || "https://maps.google.com";
+
+      const pdfFooter = document.getElementById("menuExternalFooter");
+      if (BUSINESS_CONFIG.menuUrl && BUSINESS_CONFIG.menuUrl.trim()) {
+        pdfFooter.classList.remove("hidden");
+        document.getElementById("fullMenuPdfLink").href = BUSINESS_CONFIG.menuUrl.trim();
+      } else {
+        pdfFooter.classList.add("hidden");
+      }
+
+      const upiBtn = document.getElementById("openUpiBtn");
+      const bar = document.getElementById("quickActionsBar");
+      if (BUSINESS_CONFIG.showUpi && BUSINESS_CONFIG.upiId) {
+        upiBtn.classList.remove("hidden");
+        bar.classList.remove("grid-cols-1");
+        bar.classList.add("grid-cols-2");
+        document.getElementById("upiIdDisplay").textContent = BUSINESS_CONFIG.upiId;
+        document.getElementById("upiDeepLink").href = `upi://pay?pa=${encodeURIComponent(BUSINESS_CONFIG.upiId)}&pn=${encodeURIComponent(BUSINESS_CONFIG.name)}&cu=INR`;
+      } else {
+        upiBtn.classList.add("hidden");
+        bar.classList.remove("grid-cols-2");
+        bar.classList.add("grid-cols-1");
+      }
+
+      selectedTagIds = new Set(cat.tags.slice(0, 2).map(t => t.id));
+      renderStars();
+      renderTags();
+      renderMenuModal();
+      generateDraft();
+    }
+
+    function getActivePool() {
+      const cat = CATEGORY_DATA[BUSINESS_CONFIG.category] || CATEGORY_DATA.restaurant;
+      if (selectedLang === "hinglish") {
+        return selectedStar >= 4 ? cat.hiHigh : selectedStar === 3 ? cat.hiMid : cat.hiLow;
+      }
+      return selectedStar >= 4 ? cat.enHigh : selectedStar === 3 ? cat.enMid : cat.enLow;
+    }
+
+    function renderTags() {
+      const cat = CATEGORY_DATA[BUSINESS_CONFIG.category] || CATEGORY_DATA.restaurant;
+      const box = document.getElementById("tagsContainer");
+      box.innerHTML = "";
+      cat.tags.forEach(tag => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = `tag-chip text-xs font-semibold px-3 py-1.5 rounded-full border border-slate-200 bg-white text-slate-700 ${selectedTagIds.has(tag.id) ? "selected" : ""}`;
+        btn.textContent = selectedLang === "hinglish" ? tag.hinglish : tag.en;
+        btn.addEventListener("click", () => {
+          if (selectedTagIds.has(tag.id)) {
+            selectedTagIds.delete(tag.id);
+          } else {
+            selectedTagIds.add(tag.id);
+          }
+          renderTags();
+          generateDraft();
+        });
+        box.appendChild(btn);
+      });
+    }
+
+    function renderStars() {
+      document.querySelectorAll(".star-btn").forEach(btn => {
+        const s = Number(btn.dataset.star);
+        btn.classList.toggle("active", s <= selectedStar);
+      });
+      document.getElementById("ratingHint").textContent = RATING_LABELS[selectedStar] || "";
+    }
+
+    function generateDraft() {
+      const cat = CATEGORY_DATA[BUSINESS_CONFIG.category] || CATEGORY_DATA.restaurant;
+      const chosen = cat.tags
+        .filter(t => selectedTagIds.has(t.id))
+        .map(t => (selectedLang === "hinglish" ? t.hinglish.toLowerCase() : t.en.toLowerCase()));
+      const feats = formatList(chosen, selectedLang);
+
+      const pool = getActivePool();
+      const idx = draftSeed % pool.length;
+      document.getElementById("reviewOutput").value = pool[idx](BUSINESS_CONFIG.name, feats);
+      document.getElementById("draftCounter").textContent = `${idx + 1}/${pool.length}`;
+    }
+
+    function renderMenuModal() {
+      const cat = CATEGORY_DATA[BUSINESS_CONFIG.category] || CATEGORY_DATA.restaurant;
+      document.getElementById("menuModalTitle").textContent = `${BUSINESS_CONFIG.name} — ${BUSINESS_CONFIG.menuButtonLabel || "Menu"}`;
+      const container = document.getElementById("menuItemsList");
+      container.innerHTML = "";
+      cat.menu.forEach(group => {
+        const section = document.createElement("div");
+        const heading = document.createElement("h4");
+        heading.className = "text-[11px] font-extrabold uppercase tracking-wider text-orange-600 mb-2";
+        heading.textContent = group.group;
+        section.appendChild(heading);
+
+        const list = document.createElement("div");
+        list.className = "space-y-2";
+        group.items.forEach(item => {
+          const row = document.createElement("div");
+          row.className = "flex items-center justify-between bg-slate-50 border border-slate-100 rounded-xl px-3.5 py-2.5";
+          row.innerHTML = `<span class="text-sm font-semibold text-slate-800">${item.name}</span><span class="text-sm font-extrabold text-slate-900">${item.price}</span>`;
+          list.appendChild(row);
+        });
+        section.appendChild(list);
+        container.appendChild(section);
+      });
+    }
+
+    async function copyText(text) {
+      if (navigator.clipboard && window.isSecureContext) {
+        try {
+          await navigator.clipboard.writeText(text);
+          return true;
+        } catch (e) {}
+      }
+      try {
+        const ta = document.createElement("textarea");
+        ta.value = text;
+        ta.style.position = "fixed";
+        ta.style.opacity = "0";
+        document.body.appendChild(ta);
+        ta.focus();
+        ta.select();
+        const ok = document.execCommand("copy");
+        document.body.removeChild(ta);
+        return ok;
+      } catch (e) {
+        return false;
+      }
+    }
+
+    function openModal(id) {
+      document.getElementById(id).classList.remove("hidden");
+    }
+
+    function closeModal(id) {
+      document.getElementById(id).classList.add("hidden");
+    }
+
+    // Bind Events
+    document.querySelectorAll(".star-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        selectedStar = Number(btn.dataset.star);
+        renderStars();
+        generateDraft();
+      });
+    });
+
+    document.querySelectorAll(".lang-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        selectedLang = btn.dataset.lang;
+        document.querySelectorAll(".lang-btn").forEach(b => {
+          const active = b.dataset.lang === selectedLang;
+          b.className = active
+            ? "lang-btn text-[11px] font-bold px-2.5 py-1 rounded-full bg-white text-slate-900 shadow-sm"
+            : "lang-btn text-[11px] font-bold px-2.5 py-1 rounded-full text-slate-500";
+        });
+        renderTags();
+        generateDraft();
+      });
+    });
+
+    document.getElementById("regenBtn").addEventListener("click", () => {
+      draftSeed += 1;
+      generateDraft();
+      showToast("New AI review draft generated!");
+    });
+
+    document.getElementById("copyOnlyBtn").addEventListener("click", async () => {
+      const txt = document.getElementById("reviewOutput").value.trim();
+      if (!txt) return showToast("Nothing to copy yet.");
+      const ok = await copyText(txt);
+      showToast(ok ? "Review copied! Paste it on Google." : "Select & copy the text manually.");
+    });
+
+    document.getElementById("copyAndGoBtn").addEventListener("click", async () => {
+      const txt = document.getElementById("reviewOutput").value.trim();
+      if (txt) await copyText(txt);
+      showToast("Review copied! Opening Google...");
+      setTimeout(() => {
+        window.open(BUSINESS_CONFIG.reviewUrl || "https://maps.google.com", "_blank", "noopener,noreferrer");
+      }, 350);
+    });
+
+    document.getElementById("openMenuBtn").addEventListener("click", () => openModal("menuModal"));
+    document.getElementById("openUpiBtn").addEventListener("click", () => openModal("upiModal"));
+
+    document.getElementById("copyUpiBtn").addEventListener("click", async () => {
+      const ok = await copyText(BUSINESS_CONFIG.upiId || "");
+      showToast(ok ? "UPI ID copied!" : "Copy failed.");
+    });
+
+    document.querySelectorAll("[data-close-modal]").forEach(btn => {
+      btn.addEventListener("click", () => closeModal(btn.dataset.closeModal));
+    });
+
+    document.querySelectorAll(".modal-backdrop").forEach(backdrop => {
+      backdrop.addEventListener("click", e => {
+        if (e.target === backdrop) backdrop.classList.add("hidden");
+      });
+    });
+
+    function getQrTargetUrl() {
+      if (BUSINESS_CONFIG.cardUrl && BUSINESS_CONFIG.cardUrl.trim()) {
+        return BUSINESS_CONFIG.cardUrl.trim();
+      }
+      if (window.location && /^https?:\/\//i.test(window.location.href)) {
+        return window.location.href;
+      }
+      return BUSINESS_CONFIG.reviewUrl || "https://maps.google.com";
+    }
+
+    function renderQrModal() {
+      const targetUrl = getQrTargetUrl();
+      document.getElementById("qrModalTitle").textContent = `${BUSINESS_CONFIG.name} — QR Code`;
+      document.getElementById("qrBizLabel").textContent = BUSINESS_CONFIG.name;
+      document.getElementById("qrUrlDisplay").textContent = targetUrl;
+
+      const box = document.getElementById("qrCanvasBox");
+      box.innerHTML = "";
+      if (typeof QRCode === "function") {
+        new QRCode(box, {
+          text: targetUrl,
+          width: 196,
+          height: 196,
+          colorDark: "#0f172a",
+          colorLight: "#ffffff",
+          correctLevel: QRCode.CorrectLevel.H
+        });
+      } else {
+        box.innerHTML = '<div class="text-xs text-slate-500 px-3">QR library loading failed. Use Copy Link or Share below.</div>';
+      }
+    }
+
+    document.getElementById("openQrBtn").addEventListener("click", () => {
+      renderQrModal();
+      openModal("qrModal");
+    });
+
+    document.getElementById("copyQrLinkBtn").addEventListener("click", async () => {
+      const ok = await copyText(getQrTargetUrl());
+      showToast(ok ? "Link copied!" : "Copy failed.");
+    });
+
+    document.getElementById("shareQrBtn").addEventListener("click", async () => {
+      const url = getQrTargetUrl();
+      if (navigator.share) {
+        try {
+          await navigator.share({
+            title: `${BUSINESS_CONFIG.name} — Review & Menu`,
+            text: `Tap to review ${BUSINESS_CONFIG.name} and view menu:`,
+            url
+          });
+          return;
+        } catch (e) {}
+      }
+      const ok = await copyText(url);
+      showToast(ok ? "Link copied for sharing!" : "Copy failed.");
+    });
+
+    document.getElementById("downloadQrBtn").addEventListener("click", () => {
+      const box = document.getElementById("qrCanvasBox");
+      const canvas = box.querySelector("canvas");
+      const img = box.querySelector("img");
+      let dataUrl = "";
+      if (canvas) {
+        dataUrl = canvas.toDataURL("image/png");
+      } else if (img && img.src) {
+        dataUrl = img.src;
+      }
+      if (!dataUrl) return showToast("QR not ready to download.");
+      const a = document.createElement("a");
+      a.href = dataUrl;
+      const slug = (BUSINESS_CONFIG.name || "business").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+      a.download = `${slug || "business"}-qr-code.png`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      showToast("QR Code PNG downloaded!");
+    });
+
+    initPage();
+  </script>
+</body>
+</html>
